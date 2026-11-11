@@ -35,6 +35,12 @@ CardDAV for contacts), so no private API and no Apple ID password are involved.
 directory a client launches it from. `uvx` and `uv tool` runs have no checkout, so pass the
 two variables through the client's `env` block instead. Backups go to `backups/` beside a
 checkout, or `~/.honeycrisp/backups` otherwise; `HONEYCRISP_BACKUP_DIR` overrides both.
+Backup files are created `0600` and new backup folders `0700`, because they hold whole
+messages, cards and events.
+
+Set `HONEYCRISP_READ_ONLY=1` to run without any of the thirteen tools that send, save,
+change or delete: only search, list and get remain. Mail is untrusted input, and this is the
+setting to use if your client approves tool calls automatically.
 
 ### Registering with an MCP client
 
@@ -239,6 +245,9 @@ tools. See [Apple's note](https://support.apple.com/HT210220).
   Single-contact lookups (`update_contact`, `delete_contact`) do the same with
   `<addressbook>/<UID>.vcf`, so editing one contact no longer downloads the whole address
   book; the full `REPORT` remains the fallback for cards stored under another name.
+- **TLS is verified on every connection.** STARTTLS on SMTP gets an explicit
+  `ssl.create_default_context()`, since `smtplib`'s own default checks neither the
+  certificate nor the hostname. IMAP, CalDAV and CardDAV verify by default.
 - **Diagnostics go to stderr.** This is a stdio server, so stdout carries the JSON-RPC
   stream exclusively. Set `HONEYCRISP_LOG_LEVEL=DEBUG` for more detail.
 

@@ -120,6 +120,25 @@ up the `.ics`, and `update_event`'s save carries the ETag recorded on load.
 `contact_ids=[]` and `message_ids=[]` raise rather than matching everything. Get explicit
 user confirmation before any `dry_run=False` run against the live account.
 
+**Mail and other server content is untrusted.** `SERVER_INSTRUCTIONS` tells the model
+not to act on instructions found in mail, events or cards. `HONEYCRISP_READ_ONLY=1`
+disables every tool in `WRITE_TOOLS`; `tests/test_hardening.py` pins that set against the
+tools' `readOnlyHint`, so a new write tool must be added there or the suite fails.
+
+**Never call `starttls()` without a context.** `smtplib` defaults to `CERT_NONE` with no
+hostname check on every Python version, which would hand the app password to anyone on the
+path. `_connect_smtp` passes `ssl.create_default_context()`; a test pins it.
+
+**Values written into vCards and URLs are escaped for where they land.** `_vcard_escape`
+turns line breaks into a literal `\n`, so no value can start a property of its own; phones
+and emails with control characters are rejected outright by `_require_single_line`.
+`_event_at_url` quotes the UID the way the `caldav` lib does when saving (`/` double-encoded)
+so lookups hit what `create_event` wrote and a UID cannot add path segments.
+
+**Backups are private.** Write them through `_private_dir` and `_open_private` (dirs `0700`
+on creation, files `0600` even when one already existed). An existing backup directory keeps
+its mode, since `HONEYCRISP_BACKUP_DIR` may name a folder the user chose.
+
 **Mail write tools fail whole, not partial.** Message ids are IMAP UIDs and are per-folder;
 `_describe_messages` raises if any requested id is missing, before anything is acted on.
 `delete_emails` and `move_emails` share `_move_uids`: `MOVE` where the server has it, else
