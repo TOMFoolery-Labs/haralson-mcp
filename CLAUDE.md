@@ -12,8 +12,8 @@ The venv is uv-managed. Recreate it with `uv venv && uv pip install -r requireme
 .venv/bin/python -m pytest tests/ -q                # full suite
 .venv/bin/python -m pytest tests/test_writes.py -q  # one file
 .venv/bin/python -m pytest tests/test_mail.py::test_result_shape -q   # one test
-HONEYCRISP_LOG_LEVEL=DEBUG .venv/bin/python src/server.py             # verbose stderr
-uvx --from git+https://github.com/TOMFoolery-Labs/honeycrisp-mcp honeycrisp  # packaged run
+HARALSON_LOG_LEVEL=DEBUG .venv/bin/python src/server.py             # verbose stderr
+uvx --from git+https://github.com/TOMFoolery-Labs/haralson-mcp haralson  # packaged run
 ```
 
 Tests run fully offline against fakes in `tests/fakes.py`. No credentials or network needed.
@@ -121,7 +121,7 @@ up the `.ics`, and `update_event`'s save carries the ETag recorded on load.
 user confirmation before any `dry_run=False` run against the live account.
 
 **Mail and other server content is untrusted.** `SERVER_INSTRUCTIONS` tells the model
-not to act on instructions found in mail, events or cards. `HONEYCRISP_READ_ONLY=1`
+not to act on instructions found in mail, events or cards. `HARALSON_READ_ONLY=1`
 disables every tool in `WRITE_TOOLS`; `tests/test_hardening.py` pins that set against the
 tools' `readOnlyHint`, so a new write tool must be added there or the suite fails.
 
@@ -137,7 +137,7 @@ so lookups hit what `create_event` wrote and a UID cannot add path segments.
 
 **Backups are private.** Write them through `_private_dir` and `_open_private` (dirs `0700`
 on creation, files `0600` even when one already existed). An existing backup directory keeps
-its mode, since `HONEYCRISP_BACKUP_DIR` may name a folder the user chose.
+its mode, since `HARALSON_BACKUP_DIR` may name a folder the user chose.
 
 **Mail write tools fail whole, not partial.** Message ids are IMAP UIDs and are per-folder;
 `_describe_messages` raises if any requested id is missing, before anything is acted on.
@@ -155,7 +155,7 @@ Replies (`reply_to_id`) fetch only the threading headers of the original via
 `HEADER.FIELDS`, read-only and with PEEK, so replying never marks the original as read.
 
 **`save_attachments` is the only tool that writes outside `backups/`, and only under
-`DOWNLOAD_DIR`** (`~/Downloads/Honeycrisp`, or `HONEYCRISP_DOWNLOAD_DIR`). `directory` is
+`DOWNLOAD_DIR`** (`~/Downloads/Haralson`, or `HARALSON_DOWNLOAD_DIR`). `directory` is
 resolved by `_resolve_download_dir` (relative to that folder, `realpath` for symlinks, then
 a `commonpath` check) and anything outside raises. Mail is hostile input: without this a
 model talked into "saving" an attachment over `~/.ssh/authorized_keys` would have a
@@ -170,9 +170,9 @@ entities. Previews then collapse whitespace via `_truncate`; full bodies keep li
 
 **`load_dotenv` resolves `.env` relative to the source file**, not the cwd — MCP clients
 launch servers from arbitrary directories. `pyproject.toml` installs `src/server.py` as the
-top-level module `server` with a `honeycrisp` console script (`main()`); installed that way
+top-level module `server` with a `haralson` console script (`main()`); installed that way
 there is no `.env` or `backups/` beside the module, so credentials come from the client's
-`env` block and `_default_backup_dir` falls back to `~/.honeycrisp/backups`. Never write
+`env` block and `_default_backup_dir` falls back to `~/.haralson/backups`. Never write
 user data relative to `__file__` without going through that helper.
 
 ## Test fixtures must mirror the real wire

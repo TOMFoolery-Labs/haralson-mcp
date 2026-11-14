@@ -48,7 +48,7 @@ def test_create_puts_an_apple_shaped_vcard_guarded_by_if_none_match():
     assert write["url"] == f"https://p61-contacts.icloud.com:443/123456/carddavhome/card/{uid}.vcf"
     assert write["if_none_match"] == "*" and write["if_match"] is None
     lines = write["body"].split("\r\n")
-    assert lines[:3] == ["BEGIN:VCARD", "VERSION:3.0", "PRODID:-//Honeycrisp//EN"]
+    assert lines[:3] == ["BEGIN:VCARD", "VERSION:3.0", "PRODID:-//Haralson//EN"]
     assert "N:Whitfield;Dana Marie;;;" in lines
     assert "FN:Dana Marie Whitfield" in lines
     assert "ORG:Smith & Sons\\, Inc.;" in lines

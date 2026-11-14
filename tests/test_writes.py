@@ -46,7 +46,7 @@ def test_backups_never_land_inside_an_installed_package(tmp_path):
     site = tmp_path / "lib" / "python3.14" / "site-packages"
     site.mkdir(parents=True)
     result = server._default_backup_dir(str(site.parent))
-    assert result == os.path.join(os.path.expanduser("~"), ".honeycrisp", "backups")
+    assert result == os.path.join(os.path.expanduser("~"), ".haralson", "backups")
     assert not result.startswith(str(tmp_path))
 
 

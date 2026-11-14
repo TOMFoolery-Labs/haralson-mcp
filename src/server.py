@@ -1,4 +1,4 @@
-"""Honeycrisp: an MCP server exposing iCloud Mail, Calendar, Contacts and Notes.
+"""Haralson: an MCP server exposing iCloud Mail, Calendar, Contacts and Notes.
 
 Authentication uses an Apple app-specific password over the standard open
 protocols Apple supports: IMAP for mail, CalDAV for calendar, CardDAV for
@@ -49,10 +49,10 @@ load_dotenv(os.path.join(
 
 logging.basicConfig(
     stream=sys.stderr,
-    level=os.getenv("HONEYCRISP_LOG_LEVEL", "INFO").upper(),
+    level=os.getenv("HARALSON_LOG_LEVEL", "INFO").upper(),
     format="%(levelname)s %(name)s: %(message)s",
 )
-log = logging.getLogger("honeycrisp")
+log = logging.getLogger("haralson")
 
 ICLOUD_EMAIL = os.getenv("ICLOUD_EMAIL")
 ICLOUD_APP_PASSWORD = os.getenv("ICLOUD_APP_PASSWORD")
@@ -85,17 +85,17 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _default_backup_dir(source_root: str) -> str:
-    """backups/ beside the source checkout, or ~/.honeycrisp/backups when installed.
+    """backups/ beside the source checkout, or ~/.haralson/backups when installed.
 
     When the module is installed as a package, source_root is a site-packages
     directory that must never receive user data.
     """
     if os.path.isdir(os.path.join(source_root, "src")) and os.path.isfile(os.path.join(source_root, "src", "server.py")):
         return os.path.join(source_root, "backups")
-    return os.path.join(os.path.expanduser("~"), ".honeycrisp", "backups")
+    return os.path.join(os.path.expanduser("~"), ".haralson", "backups")
 
 
-BACKUP_DIR = os.getenv("HONEYCRISP_BACKUP_DIR") or _default_backup_dir(PROJECT_ROOT)
+BACKUP_DIR = os.getenv("HARALSON_BACKUP_DIR") or _default_backup_dir(PROJECT_ROOT)
 
 
 # Backups hold whole messages, cards and events, so they are readable by the
@@ -115,7 +115,7 @@ def _open_private(path: str, binary: bool = False) -> Any:
     return os.fdopen(fd, "w", encoding="utf-8", newline="")
 
 # Where save_attachments puts files unless told otherwise.
-DOWNLOAD_DIR = os.getenv("HONEYCRISP_DOWNLOAD_DIR") or os.path.join(os.path.expanduser("~"), "Downloads", "Honeycrisp")
+DOWNLOAD_DIR = os.getenv("HARALSON_DOWNLOAD_DIR") or os.path.join(os.path.expanduser("~"), "Downloads", "Haralson")
 
 
 def _resolve_download_dir(directory: Optional[str]) -> str:
@@ -123,7 +123,7 @@ def _resolve_download_dir(directory: Optional[str]) -> str:
 
     Mail is untrusted input, and a model reading a hostile message could be
     told to drop an attachment into ~/.ssh or a shell profile. Confining
-    writes to the download folder (set with HONEYCRISP_DOWNLOAD_DIR) turns
+    writes to the download folder (set with HARALSON_DOWNLOAD_DIR) turns
     that into a file in Downloads at worst. Symlinks are resolved before the
     check so a link inside the folder cannot point out of it.
     """
@@ -136,7 +136,7 @@ def _resolve_download_dir(directory: Optional[str]) -> str:
     if target != root and os.path.commonpath([root, target]) != root:
         raise ToolError(
             f"directory {directory!r} is outside the download folder {root!r}. Attachments are "
-            "only written there or in a folder beneath it; set HONEYCRISP_DOWNLOAD_DIR to "
+            "only written there or in a folder beneath it; set HARALSON_DOWNLOAD_DIR to "
             "move the folder."
         )
     return target
@@ -146,16 +146,16 @@ if not ICLOUD_EMAIL or not ICLOUD_APP_PASSWORD:
 
 SERVER_VERSION = "0.1.0"
 
-# HONEYCRISP_READ_ONLY=1 leaves every tool that changes anything unregistered
+# HARALSON_READ_ONLY=1 leaves every tool that changes anything unregistered
 # (see WRITE_TOOLS), for users who want the server unable to send or delete
 # whatever a model is talked into.
-READ_ONLY = os.getenv("HONEYCRISP_READ_ONLY", "").strip().lower() in ("1", "true", "yes", "on")
+READ_ONLY = os.getenv("HARALSON_READ_ONLY", "").strip().lower() in ("1", "true", "yes", "on")
 
 # Sent to the client in the initialize handshake; clients pass it to the
 # model as guidance for using this server, so it covers what the tool
 # descriptions cannot: how the tools fit together and the iCloud quirks.
 SERVER_INSTRUCTIONS = """\
-Honeycrisp gives you the user's iCloud account: Mail (IMAP/SMTP), Calendar and \
+Haralson gives you the user's iCloud account: Mail (IMAP/SMTP), Calendar and \
 Reminders lists (CalDAV) and Contacts (CardDAV).
 
 Mail: list_folders shows folder names; search_emails finds messages with structured \
@@ -191,11 +191,11 @@ change.
 
 if READ_ONLY:
     SERVER_INSTRUCTIONS += """
-This server is running read-only (HONEYCRISP_READ_ONLY): only the search, list and get \
+This server is running read-only (HARALSON_READ_ONLY): only the search, list and get \
 tools are available, and nothing can be sent, saved, changed or deleted.
 """
 
-mcp = FastMCP("Honeycrisp", instructions=SERVER_INSTRUCTIONS, version=SERVER_VERSION)
+mcp = FastMCP("Haralson", instructions=SERVER_INSTRUCTIONS, version=SERVER_VERSION)
 
 
 def _require_credentials() -> Tuple[str, str]:
@@ -1294,8 +1294,8 @@ def save_attachments(
             Default saves all of them.
         directory: Destination, as a folder name relative to the download
             folder (e.g. 'invoices/2026') or an absolute path inside it.
-            Defaults to the download folder itself: ~/Downloads/Honeycrisp,
-            or HONEYCRISP_DOWNLOAD_DIR. Created if missing.
+            Defaults to the download folder itself: ~/Downloads/Haralson,
+            or HARALSON_DOWNLOAD_DIR. Created if missing.
         overwrite: Replace an existing file of the same name.
     """
     uid = _parse_message_ids([message_id])[0]
@@ -1525,7 +1525,7 @@ def _build_event_ical(uid: str, summary: str, start: Any, end: Any,
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//Honeycrisp//EN",
+        "PRODID:-//Haralson//EN",
         "BEGIN:VEVENT",
         f"UID:{uid}",
         f"DTSTAMP:{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}",
@@ -2786,7 +2786,7 @@ def _build_vcard(name: str, phones: List[str], emails: List[str], organization: 
     lines = [
         "BEGIN:VCARD",
         "VERSION:3.0",
-        "PRODID:-//Honeycrisp//EN",
+        "PRODID:-//Haralson//EN",
         f"N:{structured}",
         f"FN:{_vcard_escape(name or organization)}",
     ]

@@ -213,7 +213,7 @@ def test_an_existing_world_readable_backup_file_is_tightened(backup_dir, monkeyp
 
 
 def test_a_backup_dir_the_user_already_made_is_not_rechmodded(backup_dir):
-    # HONEYCRISP_BACKUP_DIR may point at a folder the user chose; leave its mode alone.
+    # HARALSON_BACKUP_DIR may point at a folder the user chose; leave its mode alone.
     backup_dir.mkdir()
     os.chmod(backup_dir, 0o750)
     path = server._backup_text("event", "ics", "x")
@@ -271,7 +271,7 @@ def _run_server(env):
 
 
 def test_read_only_mode_registers_no_write_tools():
-    out = _run_server({"HONEYCRISP_READ_ONLY": "1"})
+    out = _run_server({"HARALSON_READ_ONLY": "1"})
     assert not set(out["names"]) & server.WRITE_TOOLS
     assert "search_emails" in out["names"] and "get_email" in out["names"]
     assert len(out["names"]) == 21 - len(server.WRITE_TOOLS)

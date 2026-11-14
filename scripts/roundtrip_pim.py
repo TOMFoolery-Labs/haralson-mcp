@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import server  # noqa: E402
 
-TAG = f"honeycrisp-roundtrip-{uuid.uuid4().hex[:10]}"
+TAG = f"haralson-roundtrip-{uuid.uuid4().hex[:10]}"
 created = {"event": None, "calendar": None, "contact": None}
 failed = False
 
@@ -42,7 +42,7 @@ def find_event(event_id, start, end):
 
 
 def find_contacts():
-    return [c for c in server.search_contacts(query="Honeycrisp Roundtrip", limit=50) if TAG in c["name"]]
+    return [c for c in server.search_contacts(query="Haralson Roundtrip", limit=50) if TAG in c["name"]]
 
 
 def calendar_round_trip():
@@ -58,13 +58,13 @@ def calendar_round_trip():
     window = (start - timedelta(days=2), start + timedelta(days=5))
 
     print("\n== 1. create_event")
-    r = server.create_event(summary=f"Honeycrisp round trip {TAG}", start=start.isoformat(), end=end.isoformat(),
+    r = server.create_event(summary=f"Haralson round trip {TAG}", start=start.isoformat(), end=end.isoformat(),
                             calendar=target, location="Nowhere", description="Created by scripts/roundtrip_pim.py", dry_run=False)
     check(r["created"], "create reported")
     created["event"] = r["id"]
     found = find_event(r["id"], *window)
     check(len(found) == 1, f"event visible via get_calendar_events (id={r['id']})")
-    check(found[0]["summary"] == f"Honeycrisp round trip {TAG}", "summary round-tripped")
+    check(found[0]["summary"] == f"Haralson round trip {TAG}", "summary round-tripped")
     check(found[0]["calendar"] == target, f"landed in {target!r}")
 
     print("\n== 2. update_event (move one day later, change location)")
@@ -90,14 +90,14 @@ def calendar_round_trip():
 
 def contact_round_trip():
     print("\n== 4. create_contact")
-    r = server.create_contact(name=f"Honeycrisp Roundtrip {TAG}", emails=[f"{TAG}@example.com"],
-                              phones=["+1 202 555 0199"], organization="Honeycrisp Tests", dry_run=False)
+    r = server.create_contact(name=f"Haralson Roundtrip {TAG}", emails=[f"{TAG}@example.com"],
+                              phones=["+1 202 555 0199"], organization="Haralson Tests", dry_run=False)
     check(r["created"], "create reported")
     created["contact"] = r["contact"]["id"]
     found = find_contacts()
     check(len(found) == 1 and found[0]["id"] == created["contact"], f"contact visible via search_contacts (id={created['contact']})")
     check(found[0]["emails"] == [f"{TAG}@example.com"] and found[0]["phones"] == ["+1 202 555 0199"], "fields round-tripped")
-    check(found[0]["organization"] == "Honeycrisp Tests", "organization round-tripped")
+    check(found[0]["organization"] == "Haralson Tests", "organization round-tripped")
 
     print("\n== 5. update_contact (replace phone)")
     r = server.update_contact(created["contact"], phones=["+1 202 555 0100"], dry_run=False)

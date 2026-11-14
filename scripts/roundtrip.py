@@ -20,8 +20,8 @@ import imapclient  # noqa: E402
 
 import server  # noqa: E402
 
-TAG = sys.argv[2] if len(sys.argv) == 3 and sys.argv[1] == "--resume" else f"honeycrisp-roundtrip-{uuid.uuid4().hex[:10]}"
-SUBJECT = f"Honeycrisp round trip {TAG}"
+TAG = sys.argv[2] if len(sys.argv) == 3 and sys.argv[1] == "--resume" else f"haralson-roundtrip-{uuid.uuid4().hex[:10]}"
+SUBJECT = f"Haralson round trip {TAG}"
 RESUME = "--resume" in sys.argv
 
 # Self-addressed delivery on iCloud has been observed to take over 90 s.

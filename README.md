@@ -1,6 +1,6 @@
-# Honeycrisp
+# Haralson
 
-[![CI](https://github.com/TOMFoolery-Labs/honeycrisp-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/TOMFoolery-Labs/honeycrisp-mcp/actions/workflows/ci.yml)
+[![CI](https://github.com/TOMFoolery-Labs/haralson-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/TOMFoolery-Labs/haralson-mcp/actions/workflows/ci.yml)
 
 A Model Context Protocol (MCP) server for iCloud — Mail, Calendar, Contacts and Notes —
 using an Apple app-specific password. Twenty-one tools: read, search, send, edit and delete,
@@ -21,10 +21,10 @@ CardDAV for contacts), so no private API and no Apple ID password are involved.
 3. Run it. Three options, from least to most setup:
    ```bash
    # No install, no venv: uv fetches, builds and caches the package on first run.
-   uvx --from git+https://github.com/TOMFoolery-Labs/honeycrisp-mcp honeycrisp
+   uvx --from git+https://github.com/TOMFoolery-Labs/haralson-mcp haralson
 
-   # Or install once and get a `honeycrisp` command on PATH.
-   uv tool install git+https://github.com/TOMFoolery-Labs/honeycrisp-mcp
+   # Or install once and get a `haralson` command on PATH.
+   uv tool install git+https://github.com/TOMFoolery-Labs/haralson-mcp
 
    # Or work from a clone.
    uv venv && uv pip install -r requirements.txt   # or: pip install -r requirements.txt
@@ -34,11 +34,11 @@ CardDAV for contacts), so no private API and no Apple ID password are involved.
 `.env` is resolved relative to the source file, so a checkout works no matter which
 directory a client launches it from. `uvx` and `uv tool` runs have no checkout, so pass the
 two variables through the client's `env` block instead. Backups go to `backups/` beside a
-checkout, or `~/.honeycrisp/backups` otherwise; `HONEYCRISP_BACKUP_DIR` overrides both.
+checkout, or `~/.haralson/backups` otherwise; `HARALSON_BACKUP_DIR` overrides both.
 Backup files are created `0600` and new backup folders `0700`, because they hold whole
 messages, cards and events.
 
-Set `HONEYCRISP_READ_ONLY=1` to run without any of the thirteen tools that send, save,
+Set `HARALSON_READ_ONLY=1` to run without any of the thirteen tools that send, save,
 change or delete: only search, list and get remain. Mail is untrusted input, and this is the
 setting to use if your client approves tool calls automatically.
 
@@ -49,9 +49,9 @@ setting to use if your client approves tool calls automatically.
 ```json
 {
   "mcpServers": {
-    "honeycrisp": {
+    "haralson": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/TOMFoolery-Labs/honeycrisp-mcp", "honeycrisp"],
+      "args": ["--from", "git+https://github.com/TOMFoolery-Labs/haralson-mcp", "haralson"],
       "env": {
         "ICLOUD_EMAIL": "your.email@icloud.com",
         "ICLOUD_APP_PASSWORD": "your-app-specific-password"
@@ -66,8 +66,8 @@ setting to use if your client approves tool calls automatically.
 ```json
 {
   "mcpServers": {
-    "honeycrisp": {
-      "command": "honeycrisp",
+    "haralson": {
+      "command": "haralson",
       "env": {
         "ICLOUD_EMAIL": "your.email@icloud.com",
         "ICLOUD_APP_PASSWORD": "your-app-specific-password"
@@ -82,9 +82,9 @@ Checkout:
 ```json
 {
   "mcpServers": {
-    "honeycrisp": {
-      "command": "/absolute/path/to/honeycrisp-mcp/.venv/bin/python",
-      "args": ["/absolute/path/to/honeycrisp-mcp/src/server.py"]
+    "haralson": {
+      "command": "/absolute/path/to/haralson-mcp/.venv/bin/python",
+      "args": ["/absolute/path/to/haralson-mcp/src/server.py"]
     }
   }
 }
@@ -99,7 +99,7 @@ Checkout:
 | `list_folders()` | Every mail folder with its role (inbox, sent, trash, ...) and message and unseen counts. |
 | `search_emails(folder, limit, sender, to, subject, text, since, before, unread, flagged, query)` | Search a mail folder with structured filters (ANDed) or, as an escape hatch, raw IMAP `query`. Returns sender, subject, date, flags and a decoded preview, newest first. |
 | `get_email(message_id, folder, max_chars)` | One message in full: headers, decoded body (HTML converted to text), attachment names and sizes. |
-| `save_attachments(message_id, folder, filenames, directory, overwrite)` | Write a message's attachments into the download folder (`~/Downloads/Honeycrisp`) or a folder beneath it, never overwriting unless asked. |
+| `save_attachments(message_id, folder, filenames, directory, overwrite)` | Write a message's attachments into the download folder (`~/Downloads/Haralson`) or a folder beneath it, never overwriting unless asked. |
 | `list_calendars()` | Every calendar with its kind (events or reminders), writability, sharing and colour. |
 | `get_calendar_events(start_date, end_date, limit)` | Events across all calendars in a date range, recurrences expanded, sorted by start time. Each carries an `id` for `update_event` and `delete_event`. |
 | `list_addressbooks()` | Every address book, for `create_contact`. |
@@ -232,7 +232,7 @@ tools. See [Apple's note](https://support.apple.com/HT210220).
   MIME-decoded before truncation to 500 characters. `get_email` fetches the whole message,
   still with `BODY.PEEK`, and caps the returned body at `max_chars` (20,000 by default).
   Attachments are listed, and `save_attachments` writes them to disk on request. Writes are
-  confined to the download folder (`HONEYCRISP_DOWNLOAD_DIR`, default `~/Downloads/Honeycrisp`)
+  confined to the download folder (`HARALSON_DOWNLOAD_DIR`, default `~/Downloads/Haralson`)
   and folders beneath it, with symlinks resolved first, and declared filenames are reduced
   to a single safe path component. Mail is untrusted input, so neither a hostile message
   nor a misled model can land a file anywhere else.
@@ -249,7 +249,7 @@ tools. See [Apple's note](https://support.apple.com/HT210220).
   `ssl.create_default_context()`, since `smtplib`'s own default checks neither the
   certificate nor the hostname. IMAP, CalDAV and CardDAV verify by default.
 - **Diagnostics go to stderr.** This is a stdio server, so stdout carries the JSON-RPC
-  stream exclusively. Set `HONEYCRISP_LOG_LEVEL=DEBUG` for more detail.
+  stream exclusively. Set `HARALSON_LOG_LEVEL=DEBUG` for more detail.
 
 ## Development
 

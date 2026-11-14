@@ -1,5 +1,5 @@
 [project]
-name = "honeycrisp-mcp"
+name = "haralson-mcp"
 version = "0.1.0"
 description = "MCP server for iCloud Mail, Calendar, Contacts and Notes using an app-specific password."
 readme = "README.md"
@@ -18,7 +18,7 @@ dependencies = [
 dev = ["pytest>=9.1.1"]
 
 [project.scripts]
-honeycrisp = "server:main"
+haralson = "server:main"
 
 [build-system]
 requires = ["hatchling"]

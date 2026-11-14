@@ -45,7 +45,7 @@ jobs:
           uv pip install --python /tmp/wheelvenv/bin/python dist/*.whl
           cd /tmp && /tmp/wheelvenv/bin/python - <<'PY'
           import json, select, subprocess
-          p = subprocess.Popen(["/tmp/wheelvenv/bin/honeycrisp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+          p = subprocess.Popen(["/tmp/wheelvenv/bin/haralson"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
           def send(m): p.stdin.write((json.dumps(m) + "\n").encode()); p.stdin.flush()
           def recv(i):
               while True:
@@ -53,7 +53,7 @@ jobs:
                   m = json.loads(p.stdout.readline())
                   if m.get("id") == i: return m
           send({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "ci", "version": "0"}}})
-          assert recv(1)["result"]["serverInfo"]["name"] == "Honeycrisp"
+          assert recv(1)["result"]["serverInfo"]["name"] == "Haralson"
           send({"jsonrpc": "2.0", "method": "notifications/initialized"})
           send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
           tools = recv(2)["result"]["tools"]
