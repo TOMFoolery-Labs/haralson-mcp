@@ -77,6 +77,12 @@ initialize handshake and clients feed it to the model as usage guidance, so when
 added, renamed or changes its contract, update that string too. Keep `SERVER_VERSION` in
 step with `pyproject.toml`.
 
+**stderr ends up in a file.** Clients keep it as the server's log, so never log message,
+event or contact contents. `_NoEventDiffs` is a filter on the `caldav` logger for that
+reason: the library logs a unified diff of the whole event whenever it repairs one iCloud
+served out of standard (often), at warning for the 1st, 2nd, 4th... occurrence and debug
+otherwise. The filter keeps the one-line notice and drops the diff; a test pins both levels.
+
 **stdout is the JSON-RPC stream.** This is a stdio server. Never `print()`; all diagnostics
 go through `log` to stderr. `tests/test_mail.py` asserts stdout stays byte-empty on import,
 both with and without credentials.
@@ -197,9 +203,28 @@ for a checkout and put backups in a folder the host replaces on update.
 `v*` tag and attaches the result to a GitHub release. `tests/test_packaging.py` pins the
 version across `pyproject.toml`, `SERVER_VERSION`, both manifests and the plugin's uvx tag,
 and pins the bundle's tool list to the registered tools — a new or renamed tool must be
-added to `manifest.json`. As of 2026-12-13 the bundle's launch command was run from a
-staged folder (handshake, 21 tools), but neither the plugin install nor the packed `.mcpb`
-has been installed in a real client.
+added to `manifest.json`. The 0.2.0 `.mcpb` was installed in Claude Desktop on
+Linux on 2026-12-13 and served live calendar calls; the plugin validates
+(`claude plugin validate ./ --strict` and `./plugin --strict`) but has not yet been
+installed in a real client.
+
+**What Claude Desktop does with the bundle** (seen on Linux, 2026-12-13). It unpacks to
+`~/.config/Claude/Claude Extensions/local.mcpb.tomfoolery-labs.haralson/`, brings its own
+`uv` and runs `uv run --frozen --directory <that folder> src/server.py`, creating `.venv`
+and `uv.lock` inside it. Settings (including `isEnabled`) live in
+`Claude Extensions Settings/<same name>.json`; an installed extension can be disabled, and
+then nothing runs. Desktop starts two copies of the server. Its log is
+`~/.config/Claude/logs/mcp-server-Haralson (iCloud).log`. A hand-written `haralson` entry
+under `mcpServers` in `claude_desktop_config.json` keeps running the checkout regardless,
+so remove it when testing the extension. The install UI is Settings → Desktop app →
+Extensions → Manage → Advanced settings → Install Extension…; the Code tab uses the plugin
+instead, not extensions.
+
+**A release is a version bump plus a tag.** Bump the four pinned places, push, then
+`git tag vX.Y.Z && git push origin vX.Y.Z`. Until the tag exists the plugin on `main`
+cannot start, because its uvx command names that tag; so never push a bump without the
+tag following it. A server change pushed without a bump reaches checkouts and untagged
+`uvx` runs only.
 
 ## Test fixtures must mirror the real wire
 

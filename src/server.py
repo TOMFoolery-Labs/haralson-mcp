@@ -74,6 +74,28 @@ logging.basicConfig(
 )
 log = logging.getLogger("haralson")
 
+
+class _NoEventDiffs(logging.Filter):
+    """Keep event contents out of the log.
+
+    When iCloud serves an event that bends the iCalendar standard (it often
+    does), the caldav library repairs it and logs a unified diff of the whole
+    event: title, location, attendees. A client keeps stderr in a log file,
+    so the notice is kept and the diff is dropped, at every log level.
+    """
+
+    MARKER = "Ical data was modified to avoid compatibility issues"
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.msg, str) and record.msg.startswith(self.MARKER):
+            count = re.search(r"\(error count: \d+[^)]*\)", record.msg)
+            record.msg = f"{self.MARKER} {count.group(0) if count else ''}".rstrip()
+            record.args = None
+        return True
+
+
+logging.getLogger("caldav").addFilter(_NoEventDiffs())
+
 if os.getenv("HARALSON_ENV_FILE", "").strip() and not os.path.exists(_ENV_FILES[0]):
     log.warning("HARALSON_ENV_FILE names %s, which does not exist; nothing was read from it.", _ENV_FILES[0])
 

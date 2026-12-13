@@ -35,17 +35,36 @@ Needs [uv](https://docs.astral.sh/uv/) on your `PATH`.
 /plugin install haralson@tomfoolery-labs
 ```
 
+The Code tab of the Claude desktop app takes the same plugin: click **+** beside the
+prompt box, then **Plugins**, add `TOMFoolery-Labs/haralson-mcp` under Marketplaces and
+install `haralson`. Or type the two commands above into a Code session.
+
 The plugin launches the tagged release with `uvx` on your machine. Third-party
 marketplaces do not update on their own: run `/plugin marketplace update tomfoolery-labs`
 to pick up a new release.
 
 ### Claude Desktop (bundle)
 
-Download `haralson-<version>.mcpb` from the
-[latest release](https://github.com/TOMFoolery-Labs/haralson-mcp/releases/latest) and open
-it (or Settings → Extensions → Install Extension). Claude Desktop asks for the email and
-app-specific password and stores them itself, and offers a read-only switch. Step 2 is
-not needed here.
+This is for the Chat side of the desktop app, on macOS, Windows or Linux.
+
+1. Download `haralson-<version>.mcpb` from the
+   [latest release](https://github.com/TOMFoolery-Labs/haralson-mcp/releases/latest).
+2. In Claude Desktop go to **Settings → Desktop app** and click **Manage** next to
+   **Extensions** (older versions: Settings → Extensions).
+3. Click **Advanced settings**, and under **Extension Developer** click
+   **Install Extension…** and pick the file. Double-clicking the file or dragging it into
+   the window opens the same dialog.
+4. Enter the iCloud email and app-specific password. There is also a read-only switch.
+5. Turn the extension on in the Extensions list if it is not already, and restart Claude
+   Desktop.
+
+Claude Desktop stores the credentials itself, so step 2 of Setup is not needed here, and
+it brings its own `uv`, so nothing else has to be installed. Backups go to
+`~/.haralson/backups`.
+
+If you registered Haralson by hand before (a `haralson` entry under `mcpServers` in
+`claude_desktop_config.json`), remove that entry. Otherwise Desktop keeps running that
+copy alongside or instead of the extension.
 
 ### Any other MCP client
 
@@ -283,6 +302,10 @@ tools. See [Apple's note](https://support.apple.com/HT210220).
   certificate nor the hostname. IMAP, CalDAV and CardDAV verify by default.
 - **Diagnostics go to stderr.** This is a stdio server, so stdout carries the JSON-RPC
   stream exclusively. Set `HARALSON_LOG_LEVEL=DEBUG` for more detail.
+- **Event contents stay out of the log.** Clients keep a server's stderr in a log file.
+  When the `caldav` library repairs an event iCloud served out of standard, it logs a
+  diff of the whole event; the server keeps the one-line notice and drops the diff, at
+  every log level.
 
 ## Development
 

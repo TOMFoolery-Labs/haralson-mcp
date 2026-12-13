@@ -283,3 +283,31 @@ def test_write_tools_are_present_by_default():
     out = _run_server({})
     assert server.WRITE_TOOLS <= set(out["names"])
     assert "read-only" not in out["instructions"]
+
+
+# --------------------------------------------------------------------------
+# Logs: a client keeps stderr on disk, so event contents stay out of it
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("level", ["WARNING", "DEBUG"])
+def test_caldav_fixup_notice_is_logged_without_the_event(caplog, level):
+    from caldav.lib import vcal
+
+    # No DTSTAMP, which is one of the defects the library repairs and reports.
+    event = (
+        "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//t//t//EN\nBEGIN:VEVENT\n"
+        "UID:secret-uid\nSUMMARY:Private dentist appointment\nLOCATION:12 Hidden Lane\n"
+        "DTSTART:20261201T100000Z\nDTEND:20261201T110000Z\nEND:VEVENT\nEND:VCALENDAR\n"
+    )
+    # The library warns on the 1st, 2nd, 4th... repair and logs the rest at debug.
+    vcal.fixup_error_loggings = 0 if level == "WARNING" else 2
+    with caplog.at_level("DEBUG", logger="caldav"):
+        assert vcal.fix(event) != event
+
+    records = [r for r in caplog.records if r.name == "caldav"]
+    assert [r.levelname for r in records] == [level]
+    text = records[0].getMessage()
+    assert text.startswith("Ical data was modified")
+    assert "\n" not in text
+    for private in ("dentist", "Hidden Lane", "secret-uid", "SUMMARY"):
+        assert private not in text
