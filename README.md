@@ -11,51 +11,88 @@ CardDAV for contacts), so no private API and no Apple ID password are involved.
 
 ## Setup
 
-1. Generate an app-specific password at [appleid.apple.com](https://appleid.apple.com).
-2. Create a `.env` in the project root:
-   ```env
+1. Generate an app-specific password at [account.apple.com](https://account.apple.com)
+   (Sign-In and Security → App-Specific Passwords).
+2. Put the two credentials in `~/.haralson/.env`, readable by you alone:
+   ```bash
+   mkdir -p ~/.haralson && chmod 700 ~/.haralson
+   cat > ~/.haralson/.env <<'EOF'
    ICLOUD_EMAIL=your.email@icloud.com
    ICLOUD_APP_PASSWORD=your-app-specific-password
+   EOF
+   chmod 600 ~/.haralson/.env
    ```
-   `.env` is gitignored. Never commit it.
-3. Run it. Three options, from least to most setup:
-   ```bash
-   # No install, no venv: uv fetches, builds and caches the package on first run.
-   uvx --from git+https://github.com/TOMFoolery-Labs/haralson-mcp haralson
+   Every way of running the server below reads that file, so no client configuration has
+   to hold the password. (Claude Desktop is the exception: it asks for them itself.)
+3. Install it in your client.
 
-   # Or install once and get a `haralson` command on PATH.
-   uv tool install git+https://github.com/TOMFoolery-Labs/haralson-mcp
+### Claude Code (plugin)
 
-   # Or work from a clone.
-   uv venv && uv pip install -r requirements.txt   # or: pip install -r requirements.txt
-   .venv/bin/python src/server.py
-   ```
+Needs [uv](https://docs.astral.sh/uv/) on your `PATH`.
 
-`.env` is resolved relative to the source file, so a checkout works no matter which
-directory a client launches it from. `uvx` and `uv tool` runs have no checkout, so pass the
-two variables through the client's `env` block instead. Backups go to `backups/` beside a
-checkout, or `~/.haralson/backups` otherwise; `HARALSON_BACKUP_DIR` overrides both.
-Backup files are created `0600` and new backup folders `0700`, because they hold whole
-messages, cards and events.
+```
+/plugin marketplace add TOMFoolery-Labs/haralson-mcp
+/plugin install haralson@tomfoolery-labs
+```
+
+The plugin launches the tagged release with `uvx` on your machine. Third-party
+marketplaces do not update on their own: run `/plugin marketplace update tomfoolery-labs`
+to pick up a new release.
+
+### Claude Desktop (bundle)
+
+Download `haralson-<version>.mcpb` from the
+[latest release](https://github.com/TOMFoolery-Labs/haralson-mcp/releases/latest) and open
+it (or Settings → Extensions → Install Extension). Claude Desktop asks for the email and
+app-specific password and stores them itself, and offers a read-only switch. Step 2 is
+not needed here.
+
+### Any other MCP client
+
+```bash
+# No install, no venv: uv fetches, builds and caches the package on first run.
+uvx --from git+https://github.com/TOMFoolery-Labs/haralson-mcp haralson
+
+# Or install once and get a `haralson` command on PATH.
+uv tool install git+https://github.com/TOMFoolery-Labs/haralson-mcp
+
+# Or work from a clone.
+uv venv && uv pip install -r requirements.txt   # or: pip install -r requirements.txt
+.venv/bin/python src/server.py
+```
+
+### Where credentials come from
+
+In order, first one to set a variable wins:
+
+1. The process environment, which is where a client's `env` block and Claude Desktop's
+   settings arrive.
+2. `.env` in the project root, when running from a clone.
+3. `~/.haralson/.env`.
+
+`HARALSON_ENV_FILE=/some/path` reads that one file instead of 2 and 3. Nothing is ever
+resolved against the working directory, because clients launch servers from anywhere.
+
+Backups go to `backups/` beside a clone, or `~/.haralson/backups` otherwise;
+`HARALSON_BACKUP_DIR` overrides both. Backup files are created `0600` and new backup
+folders `0700`, because they hold whole messages, cards and events.
 
 Set `HARALSON_READ_ONLY=1` to run without any of the thirteen tools that send, save,
 change or delete: only search, list and get remain. Mail is untrusted input, and this is the
 setting to use if your client approves tool calls automatically.
 
-### Registering with an MCP client
+### Registering with another MCP client
 
-`uvx`, nothing to install (pin a commit or tag after `@` to freeze the version):
+With `~/.haralson/.env` in place none of these needs an `env` block; add one only to
+override it. `uvx`, nothing to install (pin a commit or tag after `@` to freeze the
+version):
 
 ```json
 {
   "mcpServers": {
     "haralson": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/TOMFoolery-Labs/haralson-mcp", "haralson"],
-      "env": {
-        "ICLOUD_EMAIL": "your.email@icloud.com",
-        "ICLOUD_APP_PASSWORD": "your-app-specific-password"
-      }
+      "args": ["--from", "git+https://github.com/TOMFoolery-Labs/haralson-mcp", "haralson"]
     }
   }
 }
@@ -67,11 +104,7 @@ setting to use if your client approves tool calls automatically.
 {
   "mcpServers": {
     "haralson": {
-      "command": "haralson",
-      "env": {
-        "ICLOUD_EMAIL": "your.email@icloud.com",
-        "ICLOUD_APP_PASSWORD": "your-app-specific-password"
-      }
+      "command": "haralson"
     }
   }
 }
@@ -277,3 +310,19 @@ throttling caveat above.
 The fixtures deliberately mirror bytes observed on a real account (CRLF line endings, empty
 `FN` with a populated `N`, an undecodable inline photo), because earlier fixtures that
 didn't hid real bugs. See `CLAUDE.md` for the architecture and the constraints behind it.
+
+### Releasing
+
+The version lives in four places that a test keeps equal: `pyproject.toml`,
+`SERVER_VERSION`, `plugin/.claude-plugin/plugin.json` (including the `@vX.Y.Z` tag its `uvx`
+command launches) and `manifest.json`. Bump all four, merge, then push the tag:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+The tag is what the Claude Code plugin runs, and `.github/workflows/release.yml` builds the
+Claude Desktop bundle from it and attaches it to a GitHub release. To build the bundle
+locally, run `scripts/build_mcpb.sh` (needs Node for `npx`); it writes
+`dist/haralson-<version>.mcpb`. `claude plugin validate ./ --strict` checks the marketplace manifest and
+`claude plugin validate ./plugin --strict` the plugin.

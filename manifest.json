@@ -1,0 +1,77 @@
+{
+  "manifest_version": "0.4",
+  "name": "haralson",
+  "display_name": "Haralson (iCloud)",
+  "version": "0.2.0",
+  "description": "iCloud Mail, Calendar, Contacts and Notes, using an Apple app-specific password.",
+  "long_description": "Haralson runs on your own machine and talks to iCloud over the open protocols Apple supports: IMAP and SMTP for mail, CalDAV for calendar, CardDAV for contacts. It needs an app-specific password from account.apple.com, never your Apple Account password. Every tool that sends, changes or deletes previews what it would do first, and the read-only setting removes those tools altogether.",
+  "author": { "name": "TOMFoolery Labs", "url": "https://github.com/TOMFoolery-Labs" },
+  "homepage": "https://github.com/TOMFoolery-Labs/haralson-mcp",
+  "repository": { "type": "git", "url": "https://github.com/TOMFoolery-Labs/haralson-mcp" },
+  "documentation": "https://github.com/TOMFoolery-Labs/haralson-mcp#readme",
+  "support": "https://github.com/TOMFoolery-Labs/haralson-mcp/issues",
+  "license": "MIT",
+  "keywords": ["icloud", "mail", "calendar", "contacts"],
+  "server": {
+    "type": "uv",
+    "entry_point": "src/server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "src/server.py"],
+      "env": {
+        "ICLOUD_EMAIL": "${user_config.icloud_email}",
+        "ICLOUD_APP_PASSWORD": "${user_config.icloud_app_password}",
+        "HARALSON_READ_ONLY": "${user_config.read_only}",
+        "HARALSON_BACKUP_DIR": "${HOME}/.haralson/backups"
+      }
+    }
+  },
+  "user_config": {
+    "icloud_email": {
+      "type": "string",
+      "title": "iCloud email",
+      "description": "The address you sign in to iCloud with.",
+      "required": true
+    },
+    "icloud_app_password": {
+      "type": "string",
+      "title": "App-specific password",
+      "description": "Generate one at account.apple.com under Sign-In and Security. Not your Apple Account password.",
+      "sensitive": true,
+      "required": true
+    },
+    "read_only": {
+      "type": "boolean",
+      "title": "Read-only",
+      "description": "Leave out every tool that sends, saves, changes or deletes. Only search, list and get remain.",
+      "default": false
+    }
+  },
+  "tools": [
+    { "name": "search_emails", "description": "Search a mail folder, newest first, with a short preview of each." },
+    { "name": "get_email", "description": "Fetch one email in full: headers, body and attachment names." },
+    { "name": "list_folders", "description": "List every mail folder with its message counts and special role." },
+    { "name": "send_email", "description": "Send a plain-text email. Previews first." },
+    { "name": "forward_email", "description": "Forward an email with its attachments. Previews first." },
+    { "name": "move_emails", "description": "Move emails from one folder to another." },
+    { "name": "mark_emails", "description": "Mark emails as read, unread, flagged or unflagged." },
+    { "name": "delete_emails", "description": "Delete emails, to Trash by default. Previews first." },
+    { "name": "save_attachments", "description": "Save an email's attachments to the download folder." },
+    { "name": "get_calendar_events", "description": "Get calendar events within a date range, across all calendars." },
+    { "name": "list_calendars", "description": "List every calendar with its kind, writability, sharing and colour." },
+    { "name": "create_event", "description": "Create a calendar event. Previews first." },
+    { "name": "update_event", "description": "Change an event's title, time, location or notes. Previews first." },
+    { "name": "delete_event", "description": "Delete a calendar event. Previews first." },
+    { "name": "search_contacts", "description": "Search contacts across all address books." },
+    { "name": "list_addressbooks", "description": "List every address book." },
+    { "name": "create_contact", "description": "Create a contact. Previews first." },
+    { "name": "update_contact", "description": "Update one contact. Previews first." },
+    { "name": "delete_contact", "description": "Delete one contact. Previews first." },
+    { "name": "repair_contacts", "description": "Find and fix two systematic defects in iCloud contact data." },
+    { "name": "search_notes", "description": "Search legacy iCloud notes stored over IMAP." }
+  ],
+  "compatibility": {
+    "platforms": ["darwin", "linux", "win32"],
+    "runtimes": { "python": ">=3.11" }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "tomfoolery-labs",
+  "description": "MCP servers from TOMFoolery Labs",
+  "owner": { "name": "TOMFoolery Labs", "url": "https://github.com/TOMFoolery-Labs" },
+  "plugins": [
+    {
+      "name": "haralson",
+      "source": "./plugin",
+      "description": "iCloud Mail, Calendar, Contacts and Notes over MCP, using an Apple app-specific password."
+    }
+  ]
+}

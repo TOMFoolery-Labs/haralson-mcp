@@ -1,0 +1,32 @@
+name: Release
+
+# Pushing a tag vX.Y.Z publishes a GitHub release with the Claude Desktop
+# bundle attached. The Claude Code plugin needs nothing built: it launches
+# the same tag straight from this repository with uvx.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    name: build and attach the .mcpb
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.0.1
+        with:
+          python-version: "3.12"
+      - name: tag matches the version in every manifest
+        run: |
+          uv venv && uv pip install -r requirements-dev.txt
+          uv run --no-project python -m pytest tests/test_packaging.py -q -p no:cacheprovider
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)"
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME is not v$version" >&2; exit 1; }
+      - run: scripts/build_mcpb.sh
+      - name: publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.mcpb --title "$GITHUB_REF_NAME" --generate-notes

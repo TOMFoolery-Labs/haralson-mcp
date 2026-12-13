@@ -42,10 +42,30 @@ from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 from requests.auth import HTTPBasicAuth
 
-# MCP clients launch the server from an arbitrary working directory, so the
-# .env location is resolved relative to this file rather than the cwd.
-load_dotenv(os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
+
+def _env_files(source_root: str, home: str, explicit: Optional[str]) -> List[str]:
+    """The .env files to read, most specific first.
+
+    MCP clients launch the server from an arbitrary working directory, so
+    nothing is resolved against the cwd. HARALSON_ENV_FILE names the one file
+    to read and nothing else. Otherwise it is .env beside a source checkout,
+    then ~/.haralson/.env, which is the only one an installed copy (uvx, a
+    plugin, a desktop bundle) can have. load_dotenv never replaces a variable
+    that is already set, so the real environment wins over both files and the
+    earlier file wins over the later.
+    """
+    if explicit and explicit.strip():
+        return [os.path.expanduser(explicit.strip())]
+    return [os.path.join(source_root, ".env"), os.path.join(home, ".haralson", ".env")]
+
+
+_ENV_FILES = _env_files(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    os.path.expanduser("~"),
+    os.getenv("HARALSON_ENV_FILE"),
+)
+for _env_file in _ENV_FILES:
+    load_dotenv(_env_file)
 
 logging.basicConfig(
     stream=sys.stderr,
@@ -53,6 +73,9 @@ logging.basicConfig(
     format="%(levelname)s %(name)s: %(message)s",
 )
 log = logging.getLogger("haralson")
+
+if os.getenv("HARALSON_ENV_FILE", "").strip() and not os.path.exists(_ENV_FILES[0]):
+    log.warning("HARALSON_ENV_FILE names %s, which does not exist; nothing was read from it.", _ENV_FILES[0])
 
 ICLOUD_EMAIL = os.getenv("ICLOUD_EMAIL")
 ICLOUD_APP_PASSWORD = os.getenv("ICLOUD_APP_PASSWORD")
@@ -142,9 +165,12 @@ def _resolve_download_dir(directory: Optional[str]) -> str:
     return target
 
 if not ICLOUD_EMAIL or not ICLOUD_APP_PASSWORD:
-    log.warning("ICLOUD_EMAIL and ICLOUD_APP_PASSWORD must be set in the environment.")
+    log.warning(
+        "ICLOUD_EMAIL and ICLOUD_APP_PASSWORD must be set, in the environment or in one of: %s",
+        ", ".join(_ENV_FILES),
+    )
 
-SERVER_VERSION = "0.1.0"
+SERVER_VERSION = "0.2.0"
 
 # HARALSON_READ_ONLY=1 leaves every tool that changes anything unregistered
 # (see WRITE_TOOLS), for users who want the server unable to send or delete

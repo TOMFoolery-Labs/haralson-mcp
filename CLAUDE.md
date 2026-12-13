@@ -23,6 +23,7 @@ Live checks against the real account require `.env` (`ICLOUD_EMAIL`, `ICLOUD_APP
 .venv/bin/python scripts/smoke.py                    # read-only walk of every tool + dry runs
 .venv/bin/python scripts/roundtrip.py                # mail writes, on a self-sent message
 .venv/bin/python scripts/roundtrip_pim.py            # calendar + contact writes, on tagged items
+scripts/build_mcpb.sh                                # Claude Desktop bundle into dist/ (needs npx)
 ```
 
 CI (`.github/workflows/ci.yml`) runs the offline suite on Python 3.11–3.14 and then builds
@@ -168,12 +169,37 @@ use it: text/plain preferred, otherwise HTML converted with `_html_to_text`, whi
 `<style>`/`<script>`/`<head>`, turns block boundaries into line breaks and unescapes
 entities. Previews then collapse whitespace via `_truncate`; full bodies keep line structure.
 
-**`load_dotenv` resolves `.env` relative to the source file**, not the cwd — MCP clients
-launch servers from arbitrary directories. `pyproject.toml` installs `src/server.py` as the
-top-level module `server` with a `haralson` console script (`main()`); installed that way
-there is no `.env` or `backups/` beside the module, so credentials come from the client's
-`env` block and `_default_backup_dir` falls back to `~/.haralson/backups`. Never write
-user data relative to `__file__` without going through that helper.
+**`.env` is never resolved against the cwd** — MCP clients launch servers from arbitrary
+directories. `_env_files` gives the order: `.env` beside a checkout, then `~/.haralson/.env`;
+`HARALSON_ENV_FILE` names one file to read instead of both. `load_dotenv` never replaces
+a variable that is already set, so a client's `env` block beats both files, and a variable
+set to an empty string blocks them too. `tests/conftest.py` points `HARALSON_ENV_FILE`
+at `/dev/null` so a developer's own files cannot change which tools the suite sees.
+`pyproject.toml` installs `src/server.py` as the top-level module `server` with a
+`haralson` console script (`main()`); installed that way there is no `.env` or `backups/`
+beside the module, so credentials come from `~/.haralson/.env` or the client and
+`_default_backup_dir` falls back to `~/.haralson/backups`. Never write user data relative
+to `__file__` without going through that helper.
+
+**The repo is also a Claude Code plugin and a Claude Desktop bundle.**
+`plugin/.claude-plugin/plugin.json` declares the MCP server inline (`uvx --from git+…@vX.Y.Z
+haralson`) and carries no credentials; `.claude-plugin/marketplace.json` makes the repo its
+own marketplace (`tomfoolery-labs`) with `./plugin` as the source. The plugin has its own
+folder because a plugin at the repo root fails `claude plugin validate --strict` (this file
+would sit at the plugin root) and would copy the whole repo into each user's plugin cache. Do not add a `.mcp.json` at the root: Claude Code
+would also read it as this project's own server config. `manifest.json` is the MCPB
+manifest (`uv` server type): Desktop collects the credentials through `user_config` and
+passes them as environment variables. It sets `HARALSON_BACKUP_DIR` explicitly because an
+unpacked bundle has `src/server.py` under its root, which `_default_backup_dir` would take
+for a checkout and put backups in a folder the host replaces on update.
+`scripts/build_mcpb.sh` packs from a staging folder with a fixed file list so a local
+`.env` or `backups/` can never be bundled; `.github/workflows/release.yml` runs it on a
+`v*` tag and attaches the result to a GitHub release. `tests/test_packaging.py` pins the
+version across `pyproject.toml`, `SERVER_VERSION`, both manifests and the plugin's uvx tag,
+and pins the bundle's tool list to the registered tools — a new or renamed tool must be
+added to `manifest.json`. As of 2026-12-13 the bundle's launch command was run from a
+staged folder (handshake, 21 tools), but neither the plugin install nor the packed `.mcpb`
+has been installed in a real client.
 
 ## Test fixtures must mirror the real wire
 
