@@ -341,7 +341,7 @@ The version lives in four places that a test keeps equal: `pyproject.toml`,
 command launches) and `manifest.json`. Bump all four, merge, then push the tag:
 
 ```bash
-git tag v0.2.0 && git push origin v0.2.0
+git tag vX.Y.Z && git push origin vX.Y.Z
 ```
 
 The tag is what the Claude Code plugin runs, and `.github/workflows/release.yml` builds the

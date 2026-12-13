@@ -192,7 +192,7 @@ if not ICLOUD_EMAIL or not ICLOUD_APP_PASSWORD:
         ", ".join(_ENV_FILES),
     )
 
-SERVER_VERSION = "0.2.0"
+SERVER_VERSION = "0.2.1"
 
 # HARALSON_READ_ONLY=1 leaves every tool that changes anything unregistered
 # (see WRITE_TOOLS), for users who want the server unable to send or delete

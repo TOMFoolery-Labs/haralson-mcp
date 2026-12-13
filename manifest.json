@@ -2,7 +2,7 @@
   "manifest_version": "0.4",
   "name": "haralson",
   "display_name": "Haralson (iCloud)",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "iCloud Mail, Calendar, Contacts and Notes, using an Apple app-specific password.",
   "long_description": "Haralson runs on your own machine and talks to iCloud over the open protocols Apple supports: IMAP and SMTP for mail, CalDAV for calendar, CardDAV for contacts. It needs an app-specific password from account.apple.com, never your Apple Account password. Every tool that sends, changes or deletes previews what it would do first, and the read-only setting removes those tools altogether.",
   "author": { "name": "TOMFoolery Labs", "url": "https://github.com/TOMFoolery-Labs" },

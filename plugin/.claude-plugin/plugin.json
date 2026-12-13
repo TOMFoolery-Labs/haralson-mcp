@@ -1,6 +1,6 @@
 {
   "name": "haralson",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "iCloud Mail, Calendar, Contacts and Notes over MCP, using an Apple app-specific password. Runs locally; every write is previewed by default.",
   "author": { "name": "TOMFoolery Labs", "url": "https://github.com/TOMFoolery-Labs" },
   "homepage": "https://github.com/TOMFoolery-Labs/haralson-mcp",
@@ -22,7 +22,7 @@
   "mcpServers": {
     "haralson": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/TOMFoolery-Labs/haralson-mcp@v0.2.0", "haralson"]
+      "args": ["--from", "git+https://github.com/TOMFoolery-Labs/haralson-mcp@v0.2.1", "haralson"]
     }
   }
 }
