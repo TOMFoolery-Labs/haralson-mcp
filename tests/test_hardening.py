@@ -67,6 +67,30 @@ def test_imap_connection_has_a_timeout(monkeypatch):
     REAL_CONNECT_IMAP()
     assert seen["ssl"] is True
     assert seen["timeout"] == server.HTTP_TIMEOUT
+    assert seen["ssl_context"].verify_mode == ssl.CERT_REQUIRED
+    assert seen["ssl_context"].check_hostname is True
+
+
+def test_tls_context_trusts_certifi_roots_when_the_system_store_is_empty(monkeypatch, tmp_path):
+    # An interpreter whose OpenSSL finds no system roots (seen on a fresh
+    # install elsewhere) must still verify iCloud, as requests already does.
+    empty = tmp_path / "empty.pem"
+    empty.write_text("")
+    monkeypatch.setenv("SSL_CERT_FILE", str(empty))
+    monkeypatch.setenv("SSL_CERT_DIR", str(tmp_path))
+    context = server._tls_context()
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname is True
+    assert context.cert_store_stats()["x509_ca"] > 100
+
+
+def test_imap_certificate_failure_is_a_tool_error(monkeypatch):
+    def refuse(host, **kwargs):
+        raise ssl.SSLCertVerificationError(1, "certificate verify failed")
+
+    monkeypatch.setattr(server.imapclient, "IMAPClient", refuse)
+    with pytest.raises(ToolError, match="TLS certificate"):
+        REAL_CONNECT_IMAP()
 
 
 # --------------------------------------------------------------------------
