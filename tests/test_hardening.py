@@ -311,3 +311,65 @@ def test_caldav_fixup_notice_is_logged_without_the_event(caplog, level):
     assert "\n" not in text
     for private in ("dentist", "Hidden Lane", "secret-uid", "SUMMARY"):
         assert private not in text
+
+
+# --------------------------------------------------------------------------
+# IMAP command injection: imapclient writes search values to the socket as
+# they are, so a line break in one would start a command of the caller's own.
+# --------------------------------------------------------------------------
+
+_INJECTION = 'x\r\nA9 STORE 1:* +FLAGS (\\Deleted)'
+
+
+def test_the_library_really_does_pass_line_breaks_through():
+    # The reason for the guard. If imapclient ever starts sending these as
+    # literals this fails, and the guard is then belt and braces.
+    from imapclient.imapclient import _is8bit, _normalise_search_criteria
+    value = _normalise_search_criteria(["SUBJECT", _INJECTION])[1]
+    assert b"\r\n" in value and not _is8bit(value)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"query": _INJECTION}, {"sender": _INJECTION}, {"to": _INJECTION},
+    {"subject": _INJECTION}, {"text": _INJECTION}, {"folder": "INBOX\r\nA9 DELETE INBOX"},
+    {"subject": "a\nb"}, {"subject": "a\x00b"}, {"query": "ALL\u2028X"},
+])
+def test_search_refuses_control_characters_before_touching_imap(kwargs, monkeypatch):
+    def no_connection():
+        raise AssertionError("the value must be refused before any IMAP traffic")
+    monkeypatch.setattr(server, "_connect_imap", no_connection)
+    monkeypatch.setattr(server, "_imap_client", None)
+    with pytest.raises(ToolError, match="control character"):
+        server.search_emails(**kwargs)
+
+
+def test_every_tool_folder_argument_is_checked(monkeypatch):
+    class Recorder:
+        def __init__(self): self.selected = []
+        def noop(self): pass
+        def select_folder(self, folder, readonly=False): self.selected.append(folder)
+        def folder_exists(self, folder): self.selected.append(folder); return True
+    client = Recorder()
+    monkeypatch.setattr(server, "_connect_imap", lambda: client)
+    monkeypatch.setattr(server, "_imap_client", None)
+    bad = "INBOX\r\nA9 DELETE INBOX"
+    calls = [
+        lambda: server.get_email("1", folder=bad),
+        lambda: server.delete_emails(["1"], folder=bad),
+        lambda: server.move_emails(["1"], to_folder="Archive", folder=bad),
+        lambda: server.move_emails(["1"], to_folder=bad),
+        lambda: server.mark_emails(["1"], folder=bad, read=True),
+        lambda: server.forward_email("1", to=["a@b.com"], folder=bad),
+        lambda: server.save_attachments("1", folder=bad),
+    ]
+    for call in calls:
+        with pytest.raises(ToolError, match="control character"):
+            call()
+    assert bad not in client.selected
+
+
+def test_sending_mail_is_annotated_as_irreversible():
+    import asyncio
+    tools = {t.name: t for t in asyncio.run(server.mcp.list_tools())}
+    for name in ("send_email", "forward_email", "delete_emails"):
+        assert tools[name].annotations.destructiveHint is True, name
