@@ -141,7 +141,10 @@ tools' `readOnlyHint`, so a new write tool must be added there or the suite fail
 
 **Never call `starttls()` without a context.** `smtplib` defaults to `CERT_NONE` with no
 hostname check on every Python version, which would hand the app password to anyone on the
-path. `_connect_smtp` passes `ssl.create_default_context()`; a test pins it.
+path. `_connect_smtp` and `_connect_imap` both pass `_tls_context()`: the default context
+plus `certifi`'s roots, because some installs (python.org macOS builds, standalone builds
+on some distros) find no system store and failed every IMAP handshake while CalDAV and
+CardDAV, which get certifi through `requests`, worked. Tests pin both.
 
 **Values written into vCards and URLs are escaped for where they land.** `_vcard_escape`
 turns line breaks into a literal `\n`, so no value can start a property of its own; phones

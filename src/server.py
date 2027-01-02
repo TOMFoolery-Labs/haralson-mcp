@@ -32,6 +32,7 @@ from urllib.parse import quote as url_quote, urljoin
 from xml.sax.saxutils import escape as xml_escape
 
 import caldav
+import certifi
 from caldav.lib.error import ETagMismatchError, NotFoundError
 import imapclient
 from imapclient.imapclient import SENT as SENT_FLAG, TRASH as TRASH_FLAG
@@ -265,9 +266,37 @@ _imap_lock = threading.Lock()
 _imap_client: Optional[imapclient.IMAPClient] = None
 
 
+def _tls_context() -> ssl.SSLContext:
+    """A verifying TLS context for IMAP and SMTP.
+
+    The stdlib default trusts only whatever store this interpreter's OpenSSL
+    was built to look for, and on some installs (a python.org macOS build
+    before "Install Certificates" has run, a standalone build on a distro that
+    keeps its roots elsewhere) that store is empty, so every handshake fails
+    with "unable to get local issuer certificate". CalDAV and CardDAV go
+    through requests, which carries certifi's roots; adding the same bundle
+    here makes all four protocols trust the same set. The system store, and
+    SSL_CERT_FILE / SSL_CERT_DIR, are still honoured.
+    """
+    context = ssl.create_default_context()
+    context.load_verify_locations(cafile=certifi.where())
+    return context
+
+
 def _connect_imap() -> imapclient.IMAPClient:
     address, password = _require_credentials()
-    client = imapclient.IMAPClient(IMAP_HOST, ssl=True, timeout=HTTP_TIMEOUT)
+    try:
+        client = imapclient.IMAPClient(
+            IMAP_HOST, ssl=True, ssl_context=_tls_context(), timeout=HTTP_TIMEOUT
+        )
+    except ssl.SSLCertVerificationError as e:
+        raise ToolError(
+            f"Could not verify the TLS certificate of {IMAP_HOST}: {e}. "
+            "If this network inspects TLS, point SSL_CERT_FILE at its root "
+            "certificate."
+        ) from e
+    except OSError as e:
+        raise ToolError(f"Could not reach {IMAP_HOST}: {e}") from e
     try:
         client.login(address, password)
     except Exception as e:
@@ -340,7 +369,7 @@ def _connect_smtp() -> smtplib.SMTP:
     try:
         # smtplib's default STARTTLS context verifies nothing; without this a
         # network attacker can pose as the server and collect the app password.
-        client.starttls(context=ssl.create_default_context())
+        client.starttls(context=_tls_context())
         client.login(address, password)
     except Exception as e:
         _quiet_quit(client)

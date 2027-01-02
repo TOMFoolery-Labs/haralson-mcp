@@ -297,9 +297,12 @@ tools. See [Apple's note](https://support.apple.com/HT210220).
   Single-contact lookups (`update_contact`, `delete_contact`) do the same with
   `<addressbook>/<UID>.vcf`, so editing one contact no longer downloads the whole address
   book; the full `REPORT` remains the fallback for cards stored under another name.
-- **TLS is verified on every connection.** STARTTLS on SMTP gets an explicit
-  `ssl.create_default_context()`, since `smtplib`'s own default checks neither the
-  certificate nor the hostname. IMAP, CalDAV and CardDAV verify by default.
+- **TLS is verified on every connection.** IMAP and SMTP share one context
+  (`_tls_context`): the system trust store plus the `certifi` roots that CalDAV and
+  CardDAV already use through `requests`, so a Python install with no usable system
+  store still verifies iCloud. SMTP's STARTTLS gets it explicitly, since `smtplib`'s
+  own default checks neither the certificate nor the hostname. Behind a TLS-inspecting
+  proxy, set `SSL_CERT_FILE` to its root certificate.
 - **Diagnostics go to stderr.** This is a stdio server, so stdout carries the JSON-RPC
   stream exclusively. Set `HARALSON_LOG_LEVEL=DEBUG` for more detail.
 - **Event contents stay out of the log.** Clients keep a server's stderr in a log file.
