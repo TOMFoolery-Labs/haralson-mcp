@@ -93,6 +93,13 @@ so imapclient does the quoting and IMAP date formatting; the only string path is
 list gets quoted as one literal. Non-ASCII values set `charset="UTF-8"`, which iCloud
 accepts (verified 2026-09-08).
 
+**Strings bound for IMAP go through `_imap_text`.** imapclient quotes search values but
+writes them to the socket as they are (`_raw_command` bypasses imaplib's checks), so a CR or
+LF in a search term, raw `query` or folder name ends the command and the rest runs as a
+command of the caller's own: mail could be deleted from `search_emails`, in read-only mode
+too. Found 2027-01-02. Any new tool argument that reaches an IMAP command needs the same
+call; `tests/test_hardening.py` pins the existing ones.
+
 **Contact summaries must not raise after a write.** `_summarise` goes through vobject,
 which rejects some real cards (undecodable inline photo). `search_contacts` and
 `update_contact` use `_summarise_safely`, which falls back to `_summarise_from_lines`, and

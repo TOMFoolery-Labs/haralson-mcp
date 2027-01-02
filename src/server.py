@@ -515,7 +515,7 @@ def _reply_context(uid: int, folder: str) -> Dict[str, Any]:
     """Read the headers needed to thread a reply onto an existing message."""
     with imap_session() as client:
         try:
-            client.select_folder(folder, readonly=True)
+            client.select_folder(_imap_text("folder", folder), readonly=True)
         except Exception as e:
             raise ToolError(f"Could not open folder {folder!r}: {e}") from e
         raw = _fetch_raw_message(client, uid, folder, [_REPLY_HEADERS])
@@ -637,6 +637,20 @@ def _parse_search_date(value: str, field: str) -> date:
         raise ToolError(f"{field} must be a date (YYYY-MM-DD), got {value!r}.") from e
 
 
+def _imap_text(label: str, value: str) -> str:
+    """Return a value bound for an IMAP command, refusing control characters.
+
+    imapclient quotes search values but writes them to the socket as they
+    are, so a CR or LF inside one ends the command and whatever follows is
+    read by the server as a command of its own: a "search" could then
+    delete mail, in read-only mode too. Nothing legitimate has a line break
+    in a folder name or a search term.
+    """
+    if any(ord(c) < 32 or ord(c) == 127 or c in "\u2028\u2029" for c in value):
+        raise ToolError(f"{label} contains a line break or control character, which is not allowed.")
+    return value
+
+
 def _compile_search(
     sender: Optional[str], to: Optional[str], subject: Optional[str], text: Optional[str],
     since: Optional[str], before: Optional[str], unread: Optional[bool], flagged: Optional[bool],
@@ -650,7 +664,7 @@ def _compile_search(
     criteria: List[Any] = []
     for keyword, value in (("FROM", sender), ("TO", to), ("SUBJECT", subject), ("TEXT", text)):
         if value is not None and value.strip():
-            criteria += [keyword, value.strip()]
+            criteria += [keyword, _imap_text(keyword.lower(), value.strip())]
     since_date = _parse_search_date(since, "since") if since and since.strip() else None
     before_date = _parse_search_date(before, "before") if before and before.strip() else None
     if since_date and before_date and before_date <= since_date:
@@ -702,16 +716,17 @@ def search_emails(
     """
     if limit < 1:
         raise ToolError("limit must be at least 1.")
+    _imap_text("folder", folder)
     criteria = _compile_search(sender, to, subject, text, since, before, unread, flagged)
     if query is not None and query.strip():
         if criteria != ["ALL"]:
             raise ToolError("Pass either 'query' or the structured filters, not both.")
-        criteria = query.strip()
+        criteria = _imap_text("query", query.strip())
     charset = "UTF-8" if any(isinstance(c, str) and not c.isascii() for c in (criteria if isinstance(criteria, list) else [criteria])) else None
 
     with imap_session() as client:
         try:
-            client.select_folder(folder, readonly=True)
+            client.select_folder(_imap_text("folder", folder), readonly=True)
         except Exception as e:
             raise ToolError(f"Could not open folder {folder!r}: {e}") from e
 
@@ -780,7 +795,7 @@ def get_email(message_id: str, folder: str = "INBOX", max_chars: int = DEFAULT_B
 
     with imap_session() as client:
         try:
-            client.select_folder(folder, readonly=True)
+            client.select_folder(_imap_text("folder", folder), readonly=True)
         except Exception as e:
             raise ToolError(f"Could not open folder {folder!r}: {e}") from e
         raw = _fetch_raw_message(client, uid, folder, ["BODY.PEEK[]"])
@@ -832,7 +847,7 @@ def delete_emails(
 
     with imap_session() as client:
         try:
-            client.select_folder(folder, readonly=dry_run)
+            client.select_folder(_imap_text("folder", folder), readonly=dry_run)
         except Exception as e:
             raise ToolError(f"Could not open folder {folder!r}: {e}") from e
 
@@ -970,7 +985,7 @@ def move_emails(
         dry_run: When True (the default) report what would move without touching anything.
     """
     uids = _parse_message_ids(message_ids)
-    to_folder = to_folder.strip()
+    to_folder = _imap_text("to_folder", to_folder.strip())
     if not to_folder:
         raise ToolError("to_folder is required; see list_folders for names.")
     if to_folder == folder:
@@ -985,7 +1000,7 @@ def move_emails(
         except Exception as e:
             raise ToolError(f"Could not check folder {to_folder!r}: {e}") from e
         try:
-            client.select_folder(folder, readonly=dry_run)
+            client.select_folder(_imap_text("folder", folder), readonly=dry_run)
         except Exception as e:
             raise ToolError(f"Could not open folder {folder!r}: {e}") from e
 
@@ -1028,7 +1043,7 @@ def mark_emails(
 
     with imap_session() as client:
         try:
-            client.select_folder(folder, readonly=dry_run)
+            client.select_folder(_imap_text("folder", folder), readonly=dry_run)
         except Exception as e:
             raise ToolError(f"Could not open folder {folder!r}: {e}") from e
 
@@ -1049,7 +1064,7 @@ def mark_emails(
     }
 
 
-@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True})
+@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True})
 def send_email(
     body: str,
     to: Optional[List[str]] = None,
@@ -1192,7 +1207,7 @@ def _smtp_reply(reply: Any) -> str:
 _FWD_PREFIX_RE = re.compile(r"(?i)^\s*(fwd?|wg|tr)\s*:\s*")
 
 
-@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True})
+@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True})
 def forward_email(
     message_id: str,
     to: List[str],
@@ -1233,7 +1248,7 @@ def forward_email(
 
     with imap_session() as client:
         try:
-            client.select_folder(folder, readonly=True)
+            client.select_folder(_imap_text("folder", folder), readonly=True)
         except Exception as e:
             raise ToolError(f"Could not open folder {folder!r}: {e}") from e
         raw = _fetch_raw_message(client, uid, folder, ["BODY.PEEK[]"])
@@ -1354,7 +1369,7 @@ def save_attachments(
 
     with imap_session() as client:
         try:
-            client.select_folder(folder, readonly=True)
+            client.select_folder(_imap_text("folder", folder), readonly=True)
         except Exception as e:
             raise ToolError(f"Could not open folder {folder!r}: {e}") from e
         raw = _fetch_raw_message(client, uid, folder, ["BODY.PEEK[]"])
